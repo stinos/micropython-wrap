@@ -32,7 +32,7 @@ CPPFLAGS = \
 	-I$(MICROPYTHON_DIR) -I$(MICROPYTHON_DIR)/py \
 	-I$(MICROPYTHON_PORT_DIR) \
 	-I$(MICROPYTHON_PORT_DIR)/$(VARIANT_DIR)
-UPYFLAGSUSERCPPMOD = -Wno-missing-field-initializers
+UPYFLAGSUSERCPPMOD = -Wno-missing-field-initializers $(CPPFLAGS_EXTRA)
 ifeq ($(HASGCC8), 1)
 	UPYFLAGSUSERCPPMOD += -Wno-cast-function-type -std=c++2a
 	CPPFLAGS += -std=c++2a
