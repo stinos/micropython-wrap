@@ -69,53 +69,59 @@ $(MPY_CROSS):
 # linker so it finds the init_upywraptest function.
 # The usercmodule target on the other hand lets MicroPython build both cmodule.c
 # and module.cpp in one go. Also see tests/micropython.mk.
+staticlib: BUILD = build-static-$(VARIANT)
 staticlib: submodules
-	$(MAKEUPY) $(UPYFLAGSUSERMOD) BUILD=build-static build-static/genhdr/qstrdefs.generated.h
-	$(MAKEUPY) $(UPYFLAGSUSERMOD) BUILD=build-static build-static/genhdr/root_pointers.h
-	$(MAKEUPY) $(UPYFLAGSUSERMOD) BUILD=build-static build-static/genhdr/moduledefs.h
-	$(CXX) $(CPPFLAGS) -I$(MICROPYTHON_PORT_DIR)/build-static -c tests/module.cpp -o tests/module_static.o
+	$(MAKEUPY) $(UPYFLAGSUSERMOD) BUILD=$(BUILD) $(BUILD)/genhdr/qstrdefs.generated.h
+	$(MAKEUPY) $(UPYFLAGSUSERMOD) BUILD=$(BUILD) $(BUILD)/genhdr/root_pointers.h
+	$(MAKEUPY) $(UPYFLAGSUSERMOD) BUILD=$(BUILD) $(BUILD)/genhdr/moduledefs.h
+	$(CXX) $(CPPFLAGS) -I$(MICROPYTHON_PORT_DIR)/$(BUILD) -c tests/module.cpp -o tests/module_static.o
 	$(AR) rcs tests/libupywraptest.a tests/module_static.o
 
+sharedlib: BUILD = build-shared-$(VARIANT)
 sharedlib: submodules
-	$(MAKEUPY) $(UPYFLAGS) BUILD=build-shared build-shared/genhdr/qstrdefs.generated.h
-	$(MAKEUPY) $(UPYFLAGS) BUILD=build-shared build-shared/genhdr/root_pointers.h
-	$(MAKEUPY) $(UPYFLAGS) BUILD=build-shared build-shared/genhdr/moduledefs.h
-	$(CXX) -fPIC $(CPPFLAGS) -I$(MICROPYTHON_PORT_DIR)/build-shared -c tests/module.cpp -o tests/module_shared.o
+	$(MAKEUPY) $(UPYFLAGS) BUILD=$(BUILD) $(BUILD)/genhdr/qstrdefs.generated.h
+	$(MAKEUPY) $(UPYFLAGS) BUILD=$(BUILD) $(BUILD)/genhdr/root_pointers.h
+	$(MAKEUPY) $(UPYFLAGS) BUILD=$(BUILD) $(BUILD)/genhdr/moduledefs.h
+	$(CXX) -fPIC $(CPPFLAGS) -I$(MICROPYTHON_PORT_DIR)/$(BUILD) -c tests/module.cpp -o tests/module_shared.o
 	$(MKDIR) -p ~/.micropython/lib
 ifneq (,$(filter %ports/windows, $(MICROPYTHON_PORT_DIR)))
-	$(MAKEUPY) BUILD=build-shared build-shared/micropythoncore.dll
-	$(CXX) -shared -o tests/upywraptest.pyd tests/module_shared.o -L$(MICROPYTHON_PORT_DIR)/build-shared -lmicropythoncore
+	$(MAKEUPY) BUILD=$(BUILD) $(BUILD)/micropythoncore.dll
+	$(CXX) -shared -o tests/upywraptest.pyd tests/module_shared.o -L$(MICROPYTHON_PORT_DIR)/$(BUILD) -lmicropythoncore
 	$(CP) tests/upywraptest.pyd ~/.micropython/lib/upywraptest.pyd
 else
 	$(CXX) -shared -o tests/libupywraptest.so tests/module_shared.o
 	$(CP) tests/libupywraptest.so ~/.micropython/lib/upywraptest.so
 endif
 
+usercmodule: BUILD = build-usercmod-$(VARIANT)
 usercmodule: $(MPY_CROSS) submodules
-	$(MAKEUPY) $(UPYFLAGSUSERMOD) BUILD=build-usercmod UPYWRAP_BUILD_CPPMODULE=1 UPYFLAGSUSERCPPMOD="$(UPYFLAGSUSERCPPMOD)" UPYWRAP_PORT_DIR=$(MICROPYTHON_PORT_DIR) all
+	$(MAKEUPY) $(UPYFLAGSUSERMOD) BUILD=$(BUILD) UPYWRAP_BUILD_CPPMODULE=1 UPYFLAGSUSERCPPMOD="$(UPYFLAGSUSERCPPMOD)" UPYWRAP_PORT_DIR=$(MICROPYTHON_PORT_DIR) all
 
+teststaticlib: BUILD = build-static-$(VARIANT)
 teststaticlib: $(MPY_CROSS) staticlib
-	$(MAKEUPY) $(UPYFLAGSUSERMOD) BUILD=build-static all
-	MICROPY_MICROPYTHON=$(MICROPYTHON_PORT_DIR)/build-static/micropython \
+	$(MAKEUPY) $(UPYFLAGSUSERMOD) BUILD=$(BUILD) all
+	MICROPY_MICROPYTHON=$(MICROPYTHON_PORT_DIR)/$(BUILD)/micropython \
 	$(PYTHON) $(MICROPYTHON_DIR)/tests/run-tests.py -d $(CUR_DIR)/tests/py
 
+testsharedlib: BUILD = build-shared-$(VARIANT)
 testsharedlib: $(MPY_CROSS) sharedlib
 ifeq (,$(filter %ports/windows, $(MICROPYTHON_PORT_DIR)))
 	# Only works with MicroPython windows-pyd branch, which already has the correct linker options
 	# so there's no need to add anything here. Not needed for windows since there we built the dll
 	# already, it's needed to link the module against, and that automatically creates the .exe as well.
-	$(MAKEUPY) $(UPYFLAGS) BUILD=build-shared
+	$(MAKEUPY) $(UPYFLAGS) BUILD=$(BUILD)
 endif
 	# Note that ~/ intentionally is used without quotes here: when running in an MSYS2 shell there's
 	# https://www.msys2.org/docs/filesystem-paths/#environment-variables which would lead to in quoted
 	# "~/.micropython" the root (/) being expanded to something like "~c:/msys64/.micropython" which
 	# is not the intent. Without quotes bash will just expand it normally.
-	MICROPY_MICROPYTHON=$(MICROPYTHON_PORT_DIR)/build-shared/micropython \
+	MICROPY_MICROPYTHON=$(MICROPYTHON_PORT_DIR)/$(BUILD)/micropython \
 	MICROPYPATH=~/.micropython/lib \
 	$(PYTHON) $(MICROPYTHON_DIR)/tests/run-tests.py --keep-path -d $(CUR_DIR)/tests/py
 
+testusercmodule: BUILD = build-usercmod-$(VARIANT)
 testusercmodule: usercmodule
-	MICROPY_MICROPYTHON=$(MICROPYTHON_PORT_DIR)/build-usercmod/micropython \
+	MICROPY_MICROPYTHON=$(MICROPYTHON_PORT_DIR)/$(BUILD)/micropython \
 	$(PYTHON) $(MICROPYTHON_DIR)/tests/run-tests.py -d $(CUR_DIR)/tests/py
 
 test: teststaticlib testsharedlib testusercmodule
@@ -124,7 +130,7 @@ clean:
 	# Just clean everything: we use different flags than the default so to avoid
 	# surprises (typically: not all qstrs being detected) make sure everything
 	# gets built again after we touched it.
-	$(MAKEUPY) BUILD=build-static clean
-	$(MAKEUPY) BUILD=build-shared clean
-	$(MAKEUPY) BUILD=build-usercmod clean
+	$(MAKEUPY) BUILD=build-static-$(VARIANT) clean
+	$(MAKEUPY) BUILD=build-shared-$(VARIANT) clean
+	$(MAKEUPY) BUILD=build-usercmod-$(VARIANT) clean
 	$(RM) -f tests/*.o tests/*.a tests/*.so tests/*.pyd ~/.micropython/lib/upywraptest.so
