@@ -107,6 +107,50 @@ namespace upywrap
   };
 
   /**
+    * Get one of the mp_obj_fun_builtin_fixed_t union members based on function type.
+    */
+  template< class >
+  struct GetBuiltinFixedFun
+  {
+  };
+
+  template<>
+  struct GetBuiltinFixedFun< mp_fun_0_t >
+  {
+    static mp_fun_0_t Get( const mp_obj_fun_builtin_fixed_t* nativeFun )
+    {
+      return nativeFun->fun._0;
+    }
+  };
+
+  template<>
+  struct GetBuiltinFixedFun< mp_fun_1_t >
+  {
+    static mp_fun_1_t Get( const mp_obj_fun_builtin_fixed_t* nativeFun )
+    {
+      return nativeFun->fun._1;
+    }
+  };
+
+  template<>
+  struct GetBuiltinFixedFun< mp_fun_2_t >
+  {
+    static mp_fun_2_t Get( const mp_obj_fun_builtin_fixed_t* nativeFun )
+    {
+      return nativeFun->fun._2;
+    }
+  };
+
+  template<>
+  struct GetBuiltinFixedFun< mp_fun_3_t >
+  {
+    static mp_fun_3_t Get( const mp_obj_fun_builtin_fixed_t* nativeFun )
+    {
+      return nativeFun->fun._3;
+    }
+  };
+
+  /**
     * Use in place of mp_obj_new_exception_msg if the message string needs to be copied
     * (mp_obj_new_exception_msg assumes the message passed to it is in ROM so just stores the char pointer)
     */

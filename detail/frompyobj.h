@@ -497,7 +497,7 @@ namespace upywrap
       * - are either one of uPy's functions which are statically defined using MP_DEFINE_CONST_FUN_XXX
       *   so not even considered for GC since they are not on the heap
       * - or else point to a function created by ClassWrapper or FunctionWrapper and those
-          are explcicitly added to a uPy dict already to make sure they are never collected
+      *   are explicitly added to a uPy dict already to make sure they are never collected
       */
     template< class R, class... Args >
     struct MakeStdFun
@@ -507,7 +507,7 @@ namespace upywrap
 
       static std_fun_type Native( const mp_obj_fun_builtin_fixed_t* nativeFun )
       {
-        const auto nativeFunPtr = reinterpret_cast< py_fun_type >( nativeFun->fun._0 );
+        const auto nativeFunPtr = GetBuiltinFixedFun< py_fun_type >::Get( nativeFun );
         return std_fun_type(
           [nativeFunPtr] ( Args... args ) -> R
           {
@@ -538,6 +538,42 @@ namespace upywrap
           } );
       }
     };
+
+    template< class R, class... Args >
+    struct MakeStdFunFromFixed
+    {
+      typedef MakeStdFun< R, Args... > make_fun;
+
+      static bool CanConvert( const mp_obj_type_t* type )
+      {
+        return type == &mp_type_fun_builtin_0 ||
+               type == &mp_type_fun_builtin_1 ||
+               type == &mp_type_fun_builtin_2 ||
+               type == &mp_type_fun_builtin_3;
+      }
+
+      static typename make_fun::std_fun_type Convert( mp_obj_base_t* obj )
+      {
+        return make_fun::Native( reinterpret_cast< mp_obj_fun_builtin_fixed_t* >( obj ) );
+      }
+    };
+
+    template< class R, class... Args >
+    struct NoStdFunFromFixed
+    {
+      typedef MakeStdFun< R, Args... > make_fun;
+      typedef typename make_fun::std_fun_type std_fun_type;
+
+      static bool CanConvert( const mp_obj_type_t* )
+      {
+        return false;
+      }
+
+      static std_fun_type Convert( mp_obj_base_t* )
+      {
+        return std_fun_type();
+      }
+    };
   }
 
   template< class R, class... Args >
@@ -545,6 +581,13 @@ namespace upywrap
   {
     typedef typename detail::MakeStdFun< R, Args... > make_fun;
     typedef typename make_fun::std_fun_type std_fun_type;
+    //Conversion from mp_builtin_fixed_t can only be decide at runtime, but at compile time that conversion
+    //already needs to be conditional because it won't compile for more than 3 arguments.
+    typedef typename std::conditional<
+      FitsBuiltinNativeFunction( sizeof...( Args ) ),
+      typename detail::MakeStdFunFromFixed< R, Args... >,
+      typename detail::NoStdFunFromFixed< R, Args... >
+    >::type convert_from_builtin_fixed;
 
     static std_fun_type Convert( mp_obj_t arg )
     {
@@ -554,13 +597,9 @@ namespace upywrap
       }
       const auto obj = reinterpret_cast< mp_obj_base_t* >( MP_OBJ_TO_PTR( arg ) );
       const auto type = obj->type;
-      if( type == &mp_type_fun_builtin_0 ||
-          type == &mp_type_fun_builtin_1 ||
-          type == &mp_type_fun_builtin_2 ||
-          type == &mp_type_fun_builtin_3 )
+      if( convert_from_builtin_fixed::CanConvert( type ) )
       {
-        const auto nativeFun = reinterpret_cast< mp_obj_fun_builtin_fixed_t* >( obj );
-        return make_fun::Native( nativeFun );
+        return convert_from_builtin_fixed::Convert( obj );
       }
       else if( type == &mp_type_fun_builtin_var )
       {
