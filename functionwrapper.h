@@ -93,7 +93,7 @@ namespace upywrap
         return CallReturn< Ret, A... >::Call( f, args... );
       }
 
-      static mp_obj_t CallN( mp_uint_t nargs, const mp_obj_t* args )
+      static mp_obj_t CallN( size_t nargs, const mp_obj_t* args )
       {
         if( nargs != sizeof...( A ) )
         {

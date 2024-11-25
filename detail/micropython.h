@@ -49,7 +49,7 @@ namespace upywrap
     return o;
   }
 
-  inline mp_obj_t MakeFunction( mp_uint_t numArgs, mp_obj_t (*fun) ( mp_uint_t, const mp_obj_t* ) )
+  inline mp_obj_t MakeFunction( size_t numArgs, mp_obj_t (*fun) ( size_t, const mp_obj_t* ) )
   {
     auto o = mp_obj_malloc( mp_obj_fun_builtin_var_t, &mp_type_fun_builtin_var );
     o->sig = static_cast< uint32_t >( MP_OBJ_FUN_MAKE_SIG( numArgs, numArgs, false ) );
@@ -57,7 +57,7 @@ namespace upywrap
     return o;
   }
 
-  inline mp_obj_t MakeFunction( mp_uint_t numArgsMin, mp_uint_t numArgsMax, mp_obj_t( *fun ) ( mp_uint_t, const mp_obj_t* ) )
+  inline mp_obj_t MakeFunction( size_t numArgsMin, size_t numArgsMax, mp_obj_t( *fun ) ( size_t, const mp_obj_t* ) )
   {
     auto o = mp_obj_malloc( mp_obj_fun_builtin_var_t, &mp_type_fun_builtin_var );
     o->sig = static_cast< uint32_t >( MP_OBJ_FUN_MAKE_SIG( numArgsMin, numArgsMax, false ) );
@@ -65,7 +65,7 @@ namespace upywrap
     return o;
   }
 
-  inline mp_obj_t MakeFunction( mp_uint_t numArgsMin, mp_obj_t ( *fun )( mp_uint_t, const mp_obj_t*, mp_map_t* ) )
+  inline mp_obj_t MakeFunction( size_t numArgsMin, mp_obj_t ( *fun )( size_t, const mp_obj_t*, mp_map_t* ) )
   {
     auto o = mp_obj_malloc( mp_obj_fun_builtin_var_t, &mp_type_fun_builtin_var );
     o->sig = static_cast< uint32_t >( MP_OBJ_FUN_MAKE_SIG( numArgsMin, MP_OBJ_FUN_ARGS_MAX, true) );

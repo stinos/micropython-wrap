@@ -831,7 +831,7 @@ namespace upywrap
         return CreateFunction< mp_obj_t, A... >::Create( Call, CallN );
       }
 
-      static mp_obj_t CallDiscard( mp_uint_t n_args, const mp_obj_t* args )
+      static mp_obj_t CallDiscard( size_t n_args, const mp_obj_t* args )
       {
         assert( n_args == 4 );
         static_assert( sizeof...( A ) == 0, "Arguments must be discarded" );
@@ -840,7 +840,7 @@ namespace upywrap
         return CallReturn< Ret, A... >::Call( f, self->GetPtr() );
       }
 
-      static mp_obj_t MakeNew( const mp_obj_type_t*, mp_uint_t n_args, mp_uint_t n_kw, const mp_obj_t* args )
+      static mp_obj_t MakeNew( const mp_obj_type_t*, size_t n_args, size_t n_kw, const mp_obj_t* args )
       {
         auto f = (init_call_type*) this_type::functionPointers[ (void*) index ];
         if( f->arguments.HasArguments() )
@@ -872,7 +872,7 @@ namespace upywrap
         return CallReturn< Ret, A... >::Call( f, self->GetPtr(), args... );
       }
 
-      static mp_obj_t CallN( mp_uint_t n_args, const mp_obj_t* args )
+      static mp_obj_t CallN( size_t n_args, const mp_obj_t* args )
       {
         if( n_args != sizeof...( A ) + 1 )
         {

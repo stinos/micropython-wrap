@@ -7,7 +7,7 @@ namespace upywrap
 {
   inline mp_print_t PrintToString( std::string& dest )
   {
-    return mp_print_t{ &dest, [] ( void* data, const char* str, mp_uint_t len ) { ( (std::string*) data )->append( str, len ); } };
+    return mp_print_t{ &dest, [] ( void* data, const char* str, size_t len ) { ( (std::string*) data )->append( str, len ); } };
   }
 
 #if MICROPY_PY_JSON_SEPARATORS
