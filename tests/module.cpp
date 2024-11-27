@@ -29,6 +29,7 @@ struct F
   func_name_def( HasErrorCode )
   func_name_def( HasStringView )
   func_name_def( HasOptional )
+  func_name_def( HasFunctionToCallable )
 
   func_name_def( __eq__ )
   func_name_def( __ne__ )
@@ -233,6 +234,7 @@ extern "C"
     fn.Def< F::HasErrorCode >( HasErrorCode );
     fn.Def< F::HasOptional >( HasOptional );
     fn.Def< F::HasStringView >( HasStringView );
+    fn.Def< F::HasFunctionToCallable >( HasFunctionToCallable );
     fn.Def< F::Pair >( Pair );
     fn.Def< F::Tuple1 >( Tuple1 );
     fn.Def< F::Tuple2 >( Tuple2 );
@@ -248,10 +250,12 @@ extern "C"
     fn.Def< F::Func6 >( Func6 );
     fn.Def< F::Func7 >( Func7 );
     fn.Def< F::Func8 >( Func8 );
+#if UPYWRAP_USE_FUNCTION_TO_CALLABLE
     fn.Def< F::NoFunc >( NoFunc );
     fn.Def< F::ToFunc1 >( ToFunc1 );
     fn.Def< F::ToFunc2 >( ToFunc2 );
     fn.Def< F::ToFunc3 >( ToFunc3 );
+#endif
     fn.Def< F::IsNullPtr >( IsNullPtr );
     fn.Def< F::IsNullSharedPtr >( IsNullSharedPtr );
     fn.Def< F::IsEmptyFunction >( IsEmptyFunction );

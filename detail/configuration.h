@@ -24,9 +24,16 @@
 //Whether typeid can be used to get compile-time type information.
 //Also see UPYWRAP_FULLTYPECHECK.
 #ifndef UPYWRAP_HAS_TYPEID
-#ifdef _MSC_VER
-#define UPYWRAP_HAS_TYPEID (1)
-#elif __GXX_RTTI
+//For _HAS_STATIC_RTTI; msvc even when compiled without runtime RTTI support, but with _HAS_STATIC_RTTI
+//which is on by default, still allows typeid() on types known at compile-time. Which currently is all we
+//need. And should we use typeid() on something not supported at compile-time, like on polymorphic types,
+//this would results in warning if compiled without RTTI so for now this is good enough.
+//This feature seems to have existed for like forever, but prior to 1922 (VS 2019 v16.2) there was no
+//<version> header so unclear how to detect it: assume it's on then.
+#if _MSC_VER >= 1922
+#include <version>
+#endif
+#if ((_MSC_VER > 1922) || (_HAS_STATIC_RTTI == 1) || (_CPPRTTI == 1) || (__GXX_RTTI == 1))
 #define UPYWRAP_HAS_TYPEID (1)
 #else
 #define UPYWRAP_HAS_TYPEID (0)
@@ -62,6 +69,11 @@
 #ifndef UPYWRAP_THROW_ERROR_CODE
 #define UPYWRAP_THROW_ERROR_CODE (UPYWRAP_USE_EXCEPTIONS)
 #endif
+#endif
+
+//Support conversion of std::function into a callable, requires RTTI.
+#ifndef UPYWRAP_USE_FUNCTION_TO_CALLABLE
+#define UPYWRAP_USE_FUNCTION_TO_CALLABLE (UPYWRAP_HAS_TYPEID)
 #endif
 
 //Whether const references can be converted into uPy objects.

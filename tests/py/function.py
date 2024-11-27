@@ -12,10 +12,6 @@ def func1gen(a):
 upywraptest.Func1(func1)
 upywraptest.Func1(func1gen('func1'))
 upywraptest.Func1(lambda: print('func1'))
-# Special case because it will pass around the std::function
-# directly, see FromPyObj< std::function >, but there's no way
-# to test that specifically.
-upywraptest.Func1(upywraptest.ToFunc1())
 
 
 def func2(a):
@@ -52,10 +48,3 @@ def ModifyNative(s):
   s.val = 45
 
 print(upywraptest.CallbackWithNativeArg(ModifyNative))
-
-print(upywraptest.NoFunc())
-upywraptest.ToFunc1()()
-print(upywraptest.ToFunc2()(upywraptest.Simple(33)))
-isEmpty = upywraptest.ToFunc3()
-print(isEmpty(None))
-print(isEmpty(lambda: 0))

@@ -1089,6 +1089,7 @@ namespace upywrap
     }
   };
 
+#if UPYWRAP_USE_FUNCTION_TO_CALLABLE
   //Convert std::function into a callable.
   //Just forwards to ClassWrapper since that already contains the complete mechanism
   //for argument conversion and doing the actual call.
@@ -1122,6 +1123,17 @@ namespace upywrap
       }
     }
   };
+
+  inline bool HasFunctionToCallable()
+  {
+    return true;
+  }
+#else
+  inline bool HasFunctionToCallable()
+  {
+    return false;
+  }
+#endif
 }
 
 //In order for native instances to be returned to uPy, they must have been registered.
