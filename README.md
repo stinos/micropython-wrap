@@ -11,6 +11,7 @@ regsitering the function and type names so they can be discovered by MicroPython
 Using MicroPython-Wrap most of that boilerplate is avoided and instead one can focus on writing the actual C and/or C++ code
 while the process of integration with MicroPython comes down to adding two lines of code for every function/method or type which needs to be
 available in your scripts.
+Note these 2 parts (type conversion, and writing the module interop) are separate so it's possible to use only the type conversion.
 
 WARNING: while fully tested and daily in use without problems, this project should still be considered to be in beta stage and is subject to changes of the
 code base, including project-wide name changes and API changes.
@@ -19,7 +20,7 @@ Furthermore the actual integration at the build level is not too straightforward
 Platforms
 ---------
 In principle any MicroPython port which has a working C++ compiler should work since the code is just standard C++.
-Has been tested for the unix port with gcc, the esp32 port with ESP-IDF sdk v4, and the windows port with gcc (from MSYS2) and msvc.
+Has been tested for the unix port with gcc and clang, the esp32 port with ESP-IDF sdk v4, and the windows port with gcc (from MSYS2) and msvc.
 
 Example
 -------
@@ -158,7 +159,7 @@ is built and create your own modules in the same way. Also see the [Makefile](Ma
     - as a 'user C module': same as above but MicroPython builds both .c and .cpp files.
     - with a shared library: using [this MicroPython fork](https://github.com/stinos/micropython/tree/windows-pyd) adds CPython-like
       support for loading dynamic modules.
-- the Makefile is also a starting point for other gcc-based ports, e.g.
+- the Makefile is also a starting point for other gcc-based ports, e.g. for ESP32 with IDF v4
   ```
   make usercmodule MICROPYTHON_PORT_DIR=../micropython/ports/esp32
   ```
@@ -167,6 +168,11 @@ is built and create your own modules in the same way. Also see the [Makefile](Ma
   factory,  app,  factory, 0x10000, 0x200000,
   vfs,      data, fat,     0x210000, 0x1F0000,
   ```
+- for more recent MicroPython versions which use ESP32 with IDF v5 everything is CMake based, and the tests are built with
+  ```
+  make USER_C_MODULES=../../../../micropython-wrap/micropython-wrap.cmake
+  ```
+  from within the micropython/ports/esp32 directory
 - for Windows with Visual Studio (2013 or up) some extra work has already been done in [this MicroPython fork](https://github.com/stinos/micropython/tree/windows-pyd).
   Create an empty C++ dll project, import [extmodule.props](https://github.com/stinos/micropython/blob/windows-pyd/ports/windows/msvc/extmodule.props)
   and all code is built into a dll with a .pyd extension which is discovered automatically by the fork's micropython.exe when using
