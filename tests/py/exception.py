@@ -6,4 +6,4 @@ if upywraptest.HasExceptions():
   except RuntimeError as err:
     print(err)
 else:
-  print('oops')
+  print('SKIP')

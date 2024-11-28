@@ -126,15 +126,6 @@ struct F
   func_name_def( RunCppTests )
 };
 
-void TestVariables()
-{
-  std::cout << GetVariable< int >( "a" ) << std::endl;
-  SetVariable( 0, "a" );
-  std::cout << GetVariable< int >( "x", "a" ) << std::endl;
-  SetVariable( 2, "x", "a" );
-  std::cout << GetVariable< int >( "x2", "x", "a" ) << std::endl;
-  SetVariable( 4, "x2", "x", "a" );
-}
 
 template< class Func >
 void TestUpyExctpionThrown( Func f )
@@ -146,6 +137,48 @@ void TestUpyExctpionThrown( Func f )
     RaiseRuntimeException( "expected exception not thrown" );
   }
 }
+
+#ifdef _MSC_VER
+//4702: In release builds the compiler/optimizer sometimes is able to figure
+//out the lines after setVarWithoutName/getVarWithoutName won't be reached.
+#pragma warning( disable : 4702 )
+#endif
+void TestVariables()
+{
+  auto setVarWithoutName = [] () { upywrap::detail::SetVariable( mp_const_none, upywrap::varname() ); };
+  auto getVarWithoutName = [] () { upywrap::detail::GetVariable( upywrap::varname() ); };
+
+#if UPYWRAP_USE_EXCEPTIONS
+  try
+  {
+    setVarWithoutName();
+    std::cout << "expected exception not thrown";
+  }
+  catch( const std::runtime_error& )
+  {
+  }
+  try
+  {
+    getVarWithoutName();
+    std::cout << "expected exception not thrown";
+  }
+  catch( const std::runtime_error& )
+  {
+  }
+#else
+  TestUpyExctpionThrown( setVarWithoutName );
+  TestUpyExctpionThrown( getVarWithoutName );
+#endif
+  std::cout << GetVariable< int >( "a" ) << std::endl;
+  SetVariable( 0, "a" );
+  std::cout << GetVariable< int >( "x", "a" ) << std::endl;
+  SetVariable( 2, "x", "a" );
+  std::cout << GetVariable< int >( "x2", "x", "a" ) << std::endl;
+  SetVariable( 4, "x2", "x", "a" );
+}
+#ifdef _MSC_VER
+#pragma warning( default : 4702 )
+#endif
 
 //These exceptions are thrown during registration of the functions already so test them in C++ code.
 void TestKwargsConstruction( mp_obj_module_t* mod )

@@ -54,7 +54,11 @@
 //Whether or not to wrap C++ functions in a try/catch block and convert any C++ exceptions
 //caught like that into raising a MicroPython exception i.e. using nlr_raise.
 #ifndef UPYWRAP_USE_EXCEPTIONS
+#if ((_CPPUNWIND == 1) || (__EXCEPTIONS == 1))
 #define UPYWRAP_USE_EXCEPTIONS (1)
+#else
+#define UPYWRAP_USE_EXCEPTIONS (0)
+#endif
 #endif
 
 //Whether to support converspion between const char* and uPy string. Normally allowed,

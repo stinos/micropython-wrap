@@ -109,7 +109,7 @@ for:
   build_script:
   - ps: |
       make test CC=gcc-9 CXX=g++-9
-      make testusercmodule -B CC=gcc-9 CXX=g++-9 CPPFLAGS_EXTRA="-fno-rtti -DUPYWRAP_FULLTYPECHECK=0"
+      make testusercmodule -B CC=gcc-9 CXX=g++-9 CPPFLAGS_EXTRA="-fno-rtti -fno-exceptions -DUPYWRAP_FULLTYPECHECK=0"
       make testusercmodule CC=gcc-9 CXX=g++-9 VARIANT=32bit VARIANT_DIR=$env:APPVEYOR_BUILD_FOLDER/tests/variants/32bit
       make testusercmodule CC=gcc-9 CXX=g++-9 VARIANT=32bitlong VARIANT_DIR=$env:APPVEYOR_BUILD_FOLDER/tests/variants/32bitlong
 

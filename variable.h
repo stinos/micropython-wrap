@@ -36,7 +36,12 @@ namespace upywrap
       const auto numNames = names.size();
       if( !numNames )
       {
+#if UPYWRAP_USE_EXCEPTIONS
         throw std::runtime_error( "cannot get variable without a name" );
+#else
+        // Force lookup error.
+        return GetVariable( "cannot get variable without a name" );
+#endif
       }
       auto var = GetVariable( names[ 0 ].data() );
       for( size_t i = 1 ; i < numNames ; ++i )
@@ -75,7 +80,12 @@ namespace upywrap
       const auto numNames = names.size();
       if( !numNames )
       {
+#if UPYWRAP_USE_EXCEPTIONS
         throw std::runtime_error( "cannot get variable without a name" );
+#else
+        // Force lookup error.
+        GetVariable( "cannot get variable without a name" );
+#endif
       }
       if( numNames == 1 )
       {
