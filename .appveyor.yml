@@ -12,10 +12,6 @@ environment:
       BuildMsys2Version: 0
     - APPVEYOR_BUILD_WORKER_IMAGE: Ubuntu
       MICROPY_CPYTHON3: python3
-      FullTypeCheck: 0
-    - APPVEYOR_BUILD_WORKER_IMAGE: Ubuntu
-      MICROPY_CPYTHON3: python3
-      FullTypeCheck: 1
 
 configuration:
 - Debug
@@ -112,7 +108,10 @@ for:
 
   build_script:
   - ps: |
-      make test CC=gcc-9 CXX=g++-9 CPPFLAGS_EXTRA="-DUPYWRAP_FULLTYPECHECK=$env:FullTypeCheck"
+      make test CC=gcc-9 CXX=g++-9
+      make testusercmodule -B CC=gcc-9 CXX=g++-9 CPPFLAGS_EXTRA="-DUPYWRAP_FULLTYPECHECK=0"
+      make testusercmodule CC=gcc-9 CXX=g++-9 VARIANT=32bit VARIANT_DIR=$env:APPVEYOR_BUILD_FOLDER/tests/variants/32bit
+      make testusercmodule CC=gcc-9 CXX=g++-9 VARIANT=32bitlong VARIANT_DIR=$env:APPVEYOR_BUILD_FOLDER/tests/variants/32bitlong
 
 on_failure:
 - ps: |

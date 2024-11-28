@@ -91,12 +91,19 @@ struct F
   func_name_def( TwoKw2 )
   func_name_def( Four )
   func_name_def( Eight )
-  func_name_def( Int )
-  func_name_def( Unsigned )
+  func_name_def( SizeOfLong )
+  func_name_def( Int8 )
+  func_name_def( UInt8 )
   func_name_def( Int16 )
-  func_name_def( Unsigned16 )
+  func_name_def( UInt16 )
+  func_name_def( Int32 )
+  func_name_def( UInt32 )
+  func_name_def( Long )
+  func_name_def( ULong )
   func_name_def( Int64 )
-  func_name_def( Unsigned64 )
+  func_name_def( UInt64 )
+  func_name_def( LongLong )
+  func_name_def( ULongLong )
   func_name_def( Double )
   func_name_def( Float )
   func_name_def( UseTypeMap )
@@ -278,12 +285,19 @@ extern "C"
 #endif
     fn.Def< F::Four >( Four );
     fn.Def< F::Eight >( Eight );
-    fn.Def< F::Int >( Int );
+    fn.Def< F::SizeOfLong >( SizeOfLong );
+    fn.Def< F::Int8 >( Int8 );
+    fn.Def< F::UInt8 >( UInt8 );
     fn.Def< F::Int16 >( Int16 );
+    fn.Def< F::UInt16 >( UInt16 );
+    fn.Def< F::Int32 >( Int32 );
+    fn.Def< F::UInt32 >( UInt32 );
+    fn.Def< F::Long >( Long );
+    fn.Def< F::ULong >( ULong );
     fn.Def< F::Int64 >( Int64 );
-    fn.Def< F::Unsigned >( Unsigned );
-    fn.Def< F::Unsigned16 >( Unsigned16 );
-    fn.Def< F::Unsigned64 >( Unsigned64 );
+    fn.Def< F::UInt64 >( UInt64 );
+    fn.Def< F::LongLong >( LongLong );
+    fn.Def< F::ULongLong >( ULongLong );
     fn.Def< F::Float >( Float );
     fn.Def< F::Double >( Double );
     fn.Def< F::TwoKw1 >( Two, Kwargs( "a" )( "b", 2 ) );

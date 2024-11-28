@@ -19,7 +19,7 @@ namespace upywrap
   struct ClassFromPyObj;
 
   //Extract Arg from mp_obj_t
-  template< class Arg >
+  template< class Arg, class Tag = void >
   struct FromPyObj : std::false_type
   {
   };
@@ -41,58 +41,137 @@ namespace upywrap
     }
   };
 
-  template<>
-  struct FromPyObj< mp_int_t > : std::true_type
-  {
-    static mp_int_t Convert( mp_obj_t arg )
-    {
-      return mp_obj_get_int( arg );
-    }
-  };
-
+  //Numeric conversion stuff.
   namespace detail
   {
+    //Get absolute value, but also for unsigned types.
+    template< class T, bool is_unsigned >
+    struct Abs
+    {
+      static T abs( T t )
+      {
+        return t;
+      }
+    };
+
+    template< class T >
+    struct Abs< T, false >
+    {
+      static T abs( T t )
+      {
+        return std::abs( t );
+      }
+    };
+
+    //No-op to use instead of BoundCheck or PositiveIntegerCheck.
+    template< class S >
+    struct NoCheck
+    {
+      static void Check( S )
+      {
+      }
+    };
+
+#ifdef max
+  #undef max
+#endif
+
+    //Test that a numeric value of type S is smaller than or equal to the maximum value of type T,
+    //raise OverflowError if not.
+    template< class S, class T >
+    struct BoundCheck
+    {
+      static_assert( std::is_arithmetic< S >::value && std::is_arithmetic< T >::value );
+
+      static void Check( S source )
+      {
+        if( Abs< S, std::is_unsigned< S >::value >::abs( source ) > static_cast< S >( std::numeric_limits< T >::max() ) )
+        {
+          RaiseOverflowException( "Integer overflow" );
+        }
+      }
+    };
+
+    //Test that a value of type S is positive, raise TypeError if not.
+    template< class S >
+    struct PositiveIntegerCheck
+    {
+      static_assert( std::is_arithmetic< S >::value );
+
+      static void Check( S source )
+      {
+        if( source < static_cast< S >( 0 ) )
+        {
+          RaiseTypeException( "Source integer must be positive" );
+        }
+      }
+    };
+
+    //Combine BoundCheck and PositiveIntegerCheck as needed.
+    template< class S, class T >
+    struct RangeCheck
+    {
+      using positive_check = typename std::conditional< ( std::is_unsigned< T >::value && !std::is_unsigned< S >::value ), PositiveIntegerCheck< S >, NoCheck< S > >::type;
+      using range_check = typename std::conditional< ( sizeof( S ) > sizeof( T ) ), BoundCheck< S, T >, NoCheck< S > >::type;
+
+      static void Check( S source )
+      {
+        positive_check::Check( source );
+        range_check::Check( source );
+      }
+    };
+
+    //Call RangeCheck and if that passes for a value of type S, return that value casted to type T.
+    template< class T, class S >
+    T checked_cast( S source )
+    {
+      RangeCheck< S, T >::Check( source );
+      return static_cast< T >( source );
+    }
+
+    //Still supporting compilers without constexpr so use this for conditional compilation
+    //which has to depend on a template type.
+    template< typename T >
+    struct DependOnT : std::true_type
+    {
+    };
+
     //uPy has no built-in conversion to unsigned integer.
     //Define it here so we can make use of the full range: we could also use
     //mp_obj_get_int but that only gives half of the range before overflowing
     //If arg is an mp_obj_int_t conversion is done via largeIntConv since the
     //implementation is different for 32bit and 64bit builds.
-    template< class LargeIntToT >
-    auto mp_obj_get_uint( mp_const_obj_t arg, LargeIntToT largeIntConv ) ->
-#if UPYWRAP_HAS_CPP20
-      typename std::invoke_result_t< decltype( largeIntConv ), mp_obj_int_t* >
-#else
-      typename std::result_of< decltype( largeIntConv )( mp_obj_int_t* ) >::type
-#endif
+    //T is target type, and is used for checked_cast on the return value.
+    template< class T, class LargeIntToT >
+    T mp_obj_get_uint( mp_const_obj_t arg, LargeIntToT largeIntConv )
     {
       if( arg == mp_const_false )
       {
-        return 0u;
+        return static_cast< T >( 0u );
       }
       else if( arg == mp_const_true )
       {
-        return 1u;
+        return static_cast< T >( 1u );
       }
       else if( mp_obj_is_small_int( arg ) )
       {
-        using return_t = decltype( largeIntConv( nullptr ) );
-        return safe_integer_cast< return_t >( MP_OBJ_SMALL_INT_VALUE( arg ) );
+        return checked_cast< T >( MP_OBJ_SMALL_INT_VALUE( arg ) );
       }
       else if( mp_obj_is_exact_type( arg, &mp_type_int ) )
       {
-        return largeIntConv( (mp_obj_int_t*) arg );
+        return checked_cast< T >( largeIntConv( (mp_obj_int_t*) arg ) );
       }
       else
       {
         RaiseTypeException( arg, "unsigned integer" );
       }
 #if !defined( _MSC_VER ) || defined( _DEBUG )
-      return 0u;
+      return static_cast< T >( 0u );
 #endif
     }
 
-    //mpz -> mp_uint_t for use with mp_obj_get_uint, all builds
-    static mp_uint_t mpz_to_uint( const mp_obj_int_t* self )
+    //mpz -> mp_uint_t for use with mp_obj_get_uint, any mp_uint_t size
+    inline mp_uint_t mpz_to_uint( const mp_obj_int_t* self )
     {
       mp_uint_t value;
       if( mpz_as_uint_checked( &self->mpz, &value ) )
@@ -104,73 +183,13 @@ namespace upywrap
       return 0u;
 #endif
     }
-  }
 
-  template<>
-  struct FromPyObj< mp_uint_t > : std::true_type
-  {
-    static mp_uint_t Convert( mp_obj_t arg )
+    //mpz -> 64bit integer for use with mp_obj_get_uint, for 32bit mp_int_t.
+    //T is only to make conditional compilation work, can be anything.
+    template< class T >
+    typename std::enable_if< ( DependOnT< T >::value && sizeof( mp_int_t ) == 4 ), std::uint64_t >::type mpz_to_64bit_int( const mp_obj_int_t* arg, bool is_signed )
     {
-      return detail::mp_obj_get_uint( arg, detail::mpz_to_uint );
-    }
-  };
-
-  template<>
-  struct FromPyObj< bool > : std::true_type
-  {
-    static bool Convert( mp_obj_t arg )
-    {
-      return mp_obj_is_true( arg ) ? true : false;
-    }
-  };
-
-  template<>
-  struct FromPyObj< std::int16_t > : std::true_type
-  {
-    static std::int16_t Convert( mp_obj_t arg )
-    {
-      return safe_integer_cast< std::int16_t >( FromPyObj< mp_int_t >::Convert( arg ) );
-    }
-  };
-
-  template<>
-  struct FromPyObj< std::uint16_t > : std::true_type
-  {
-    static std::uint16_t Convert( mp_obj_t arg )
-    {
-      return safe_integer_cast< std::uint16_t >( FromPyObj< mp_uint_t >::Convert( arg ) );
-    }
-  };
-
-#if defined( __LP64__ ) || defined( _WIN64 )
-  //64bit build, cast 32bit integers from 64bit native uPy type while checking for overflow
-
-  template<>
-  struct FromPyObj< int > : std::true_type
-  {
-    static int Convert( mp_obj_t arg )
-    {
-      return safe_integer_cast< int >( FromPyObj< mp_int_t >::Convert( arg ) );
-    }
-  };
-
-  template<>
-  struct FromPyObj< unsigned > : std::true_type
-  {
-    static unsigned Convert( mp_obj_t arg )
-    {
-      return safe_integer_cast< unsigned >( FromPyObj< mp_uint_t >::Convert( arg ) );
-    }
-  };
-#else
-  //32bit build, 64bit integers are handled through mpz
-
-  namespace detail
-  {
-    //mpz -> 64bit integer for 32bit builds
-    inline std::uint64_t mpz_to_64bit_int( const mp_obj_int_t* arg, bool is_signed )
-    {
-      static_assert( MPZ_DIG_SIZE == 16, "Expected MPZ_DIG_SIZE == 16" );
+      static_assert( DependOnT< T >::value && MPZ_DIG_SIZE == 16, "Expected MPZ_DIG_SIZE == 16" );
 
       //see mpz_as_int_checked
       const std::uint64_t maxCalcThreshold = is_signed ? 140737488355327 : 281474976710655;
@@ -206,27 +225,103 @@ namespace upywrap
 
       return val;
     }
+
+    //Actual conversion, templated such that most of the FromPyObj implementations can all use the same code.
+    //Basic principle: uPy mp_int_t is supposed to be 32 or 64 bit, conversion is provided for those 2 here
+    //and it depends on the size which implementation is used. Getting 32bit or smaller integers is done
+    //by calling Int32, getting 64bit by calling Int64. All narrowing casts and signed->unsigned are guarded.
+    template< class T, size_t mp_int_t_size, bool t_is_unsigned >
+    struct IntegerFromPyObj
+    {
+    };
+
+    template< class T >
+    struct IntegerFromPyObj< T, 4, false >
+    {
+      static T Int32( mp_obj_t arg )
+      {
+        return checked_cast< T >( mp_obj_get_int( arg ) );
+      }
+
+      static T Int64( mp_obj_t arg )
+      {
+        return mp_obj_get_uint< T >( arg, [] ( const mp_obj_int_t* s ) { return mpz_to_64bit_int< T >( s, true ); } );
+      }
+    };
+
+    template< class T >
+    struct IntegerFromPyObj< T, 4, true >
+    {
+      static T Int32( mp_obj_t arg )
+      {
+        return mp_obj_get_uint< T >( arg, mpz_to_uint );
+      }
+
+      static T Int64( mp_obj_t arg )
+      {
+        return mp_obj_get_uint< T >( arg, [] ( const mp_obj_int_t* s ) { return mpz_to_64bit_int< T >( s, false ); } );
+      }
+    };
+
+    template< class T >
+    struct IntegerFromPyObj< T, 8, false >
+    {
+      static T Int32( mp_obj_t arg )
+      {
+        return checked_cast< T >( mp_obj_get_int( arg ) );
+      }
+
+      static T Int64( mp_obj_t arg )
+      {
+        return checked_cast< T >( mp_obj_get_int( arg ) );
+      }
+    };
+
+    template< class T >
+    struct IntegerFromPyObj< T, 8, true >
+    {
+      static T Int32( mp_obj_t arg )
+      {
+        return mp_obj_get_uint< T >( arg, mpz_to_uint );
+      }
+
+      static T Int64( mp_obj_t arg )
+      {
+        return mp_obj_get_uint< T >( arg, mpz_to_uint );
+      }
+    };
   }
 
   template<>
-  struct FromPyObj< std::int64_t > : std::true_type
+  struct FromPyObj< bool > : std::true_type
   {
-    static std::int64_t Convert( mp_obj_t arg )
+    static bool Convert( mp_obj_t arg )
     {
-      const auto val = detail::mp_obj_get_uint( arg, [] ( const mp_obj_int_t* s ) { return detail::mpz_to_64bit_int( s, true ); } );
-      return static_cast< std::int64_t >( val );
+      return mp_obj_is_true( arg ) ? true : false;
     }
   };
 
-  template<>
-  struct FromPyObj< std::uint64_t > : std::true_type
+  template< class T >
+  struct FromPyObj< T, typename std::enable_if< ( std::is_integral< T >::value && !std::is_same< T, bool >::value && sizeof( T ) <= 4 ) >::type > : std::true_type
   {
-    static std::uint64_t Convert( mp_obj_t arg )
+    static_assert( sizeof( mp_int_t ) == sizeof( mp_uint_t ), "mp_int_t and mp_uint_t must have the same size" );
+
+    static T Convert( mp_obj_t arg )
     {
-      return detail::mp_obj_get_uint( arg, [] ( const mp_obj_int_t* s ) { return detail::mpz_to_64bit_int( s, false ); } );
+      return detail::IntegerFromPyObj< T, sizeof( mp_int_t ), std::is_unsigned< T >::value >::Int32( arg );
     }
   };
-#endif
+
+  template< class T >
+  struct FromPyObj< T, typename std::enable_if< ( std::is_integral< T >::value && !std::is_same< T, bool >::value && sizeof( T ) == 8 ) >::type > : std::true_type
+  {
+    static_assert( sizeof( mp_int_t ) == sizeof( mp_uint_t ), "mp_int_t and mp_uint_t must have the same size" );
+
+    static T Convert( mp_obj_t arg )
+    {
+      return detail::IntegerFromPyObj< T, sizeof( mp_int_t ), std::is_unsigned< T >::value >::Int64( arg );
+    }
+  };
 
   template<>
   struct FromPyObj< double > : std::true_type
@@ -242,7 +337,7 @@ namespace upywrap
   {
     static float Convert( mp_obj_t arg )
     {
-      return safe_integer_cast< float >( FromPyObj< double >::Convert( arg ) );
+      return detail::checked_cast< float >( FromPyObj< double >::Convert( arg ) );
     }
   };
 

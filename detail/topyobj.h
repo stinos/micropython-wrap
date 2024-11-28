@@ -23,7 +23,7 @@ namespace upywrap
   struct SelectToPyObj;
 
   //Create mp_obj_t from Ret
-  template< class Ret >
+  template< class Ret, class Tag = void >
   struct ToPyObj : std::false_type
   {
   };
@@ -46,23 +46,74 @@ namespace upywrap
     }
   };
 
-  template<>
-  struct ToPyObj< mp_int_t > : std::true_type
+  //Numeric conversion stuff.
+  namespace detail
   {
-    static mp_obj_t Convert( mp_int_t a )
+    //Conversion templated such that most of the ToPyObj implementations can all use the same code.
+    //Basic principle: uPy mp_int_t is supposed to be 32 or 64 bit, conversion is provided for those 2 here
+    //and it depends on the size which implementation is used. Getting 32bit or smaller integers is done
+    //by calling Int32, getting 64bit by calling Int64.
+    template< class T, size_t mp_int_t_size, bool t_is_unsigned >
+    struct IntegerToPyObj
     {
-      return mp_obj_new_int( a );
-    }
-  };
+    };
 
-  template<>
-  struct ToPyObj< mp_uint_t > : std::true_type
-  {
-    static mp_obj_t Convert( mp_uint_t a )
+    template< class T >
+    struct IntegerToPyObj< T, 4, false >
     {
-      return mp_obj_new_int_from_uint( a );
-    }
-  };
+      static mp_obj_t Int32( T arg )
+      {
+        return mp_obj_new_int( arg );
+      }
+
+      static mp_obj_t Int64( T arg )
+      {
+        return mp_obj_new_int_from_ll( arg );
+      }
+    };
+
+    template< class T >
+    struct IntegerToPyObj< T, 4, true >
+    {
+      static mp_obj_t Int32( T arg )
+      {
+        return mp_obj_new_int_from_uint( arg );
+      }
+
+      static mp_obj_t Int64( T arg )
+      {
+        return mp_obj_new_int_from_ull( arg );
+      }
+    };
+
+    template< class T >
+    struct IntegerToPyObj< T, 8, false >
+    {
+      static mp_obj_t Int32( T arg )
+      {
+        return mp_obj_new_int( arg );
+      }
+
+      static mp_obj_t Int64( T arg )
+      {
+        return mp_obj_new_int( arg );
+      }
+    };
+
+    template< class T >
+    struct IntegerToPyObj< T, 8, true >
+    {
+      static mp_obj_t Int32( T arg )
+      {
+        return mp_obj_new_int_from_uint( arg );
+      }
+
+      static mp_obj_t Int64( T arg )
+      {
+        return mp_obj_new_int_from_uint( arg );
+      }
+    };
+  }
 
   template<>
   struct ToPyObj< bool > : std::true_type
@@ -73,71 +124,27 @@ namespace upywrap
     }
   };
 
-  template<>
-  struct ToPyObj< std::int16_t > : std::true_type
+  template< class T >
+  struct ToPyObj< T, typename std::enable_if< ( std::is_integral< T >::value && !std::is_same< T, bool >::value && sizeof( T ) <= 4 ) >::type > : std::true_type
   {
-    static mp_obj_t Convert( std::int16_t arg )
+    static_assert( sizeof( mp_int_t ) == sizeof( mp_uint_t ), "mp_int_t and mp_uint_t must have the same size" );
+
+    static mp_obj_t Convert( T a )
     {
-      return ToPyObj< mp_int_t >::Convert( static_cast< std::int16_t >( arg ) );
+      return detail::IntegerToPyObj< T, sizeof( mp_int_t ), std::is_unsigned< T >::value >::Int32( a );
     }
   };
 
-  template<>
-  struct ToPyObj< std::uint16_t > : std::true_type
+  template< class T >
+  struct ToPyObj< T, typename std::enable_if< ( std::is_integral< T >::value && !std::is_same< T, bool >::value && sizeof( T ) == 8 ) >::type > : std::true_type
   {
-    static mp_obj_t Convert( std::uint16_t arg )
+    static_assert( sizeof( mp_int_t ) == sizeof( mp_uint_t ), "mp_int_t and mp_uint_t must have the same size" );
+
+    static mp_obj_t Convert( T a )
     {
-      return ToPyObj< mp_uint_t >::Convert( static_cast< std::uint16_t >( arg ) );
+      return detail::IntegerToPyObj< T, sizeof( mp_int_t ), std::is_unsigned< T >::value >::Int64( a );
     }
   };
-
-#if defined( __LP64__ ) || defined( _WIN64 )
-  //64bit build, we can safely cast 32bit integers to 64bit 'native' uPy integer
-  static_assert( std::is_same< mp_int_t, std::int64_t >::value, "unsupported integer type" );
-  static_assert( std::is_same< mp_uint_t, std::uint64_t >::value, "unsupported integer type" );
-
-  template<>
-  struct ToPyObj< std::int32_t > : std::true_type
-  {
-    static mp_obj_t Convert( std::int32_t arg )
-    {
-      return ToPyObj< mp_int_t >::Convert( static_cast< mp_int_t >( arg ) );
-    }
-  };
-
-  template<>
-  struct ToPyObj< std::uint32_t > : std::true_type
-  {
-    static mp_obj_t Convert( std::uint32_t arg )
-    {
-      return ToPyObj< mp_uint_t >::Convert( static_cast< mp_uint_t >( arg ) );
-    }
-  };
-#else
-  //32bit build, 64bit integers are handled through mpz
-  static_assert( std::is_same< mp_int_t, std::int32_t >::value, "Expected 32bit uPy integer type" );
-  static_assert( std::is_same< mp_uint_t, std::uint32_t >::value, "Expected 32bit uPy integer type" );
-
-  template<>
-  struct ToPyObj< std::int64_t > : std::true_type
-  {
-    static mp_obj_t Convert( std::int64_t arg )
-    {
-      static_assert( std::is_same< long long, std::int64_t >::value, "Expected 64bit long long" );
-      return mp_obj_new_int_from_ll( arg );
-    }
-  };
-
-  template<>
-  struct ToPyObj< std::uint64_t > : std::true_type
-  {
-    static mp_obj_t Convert( std::uint64_t arg )
-    {
-      static_assert( std::is_same< unsigned long long, std::uint64_t >::value, "Expected 64bit long long" );
-      return mp_obj_new_int_from_ull( arg );
-    }
-  };
-#endif
 
   template<>
   struct ToPyObj< double > : std::true_type
