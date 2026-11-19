@@ -824,7 +824,7 @@ namespace upywrap
         {
           if( caller.arguments.NumberOfArguments() != sizeof...( A ) )
           {
-            RaiseTypeException( ( std::string( "Wrong number of arguments in definition of " ) + index() ).data() );
+            RaiseWrongNumberOfArguments( index() );
           }
           return MakeFunction( caller.arguments.MimimumNumberOfArguments(), CallKw );
         }
@@ -847,17 +847,17 @@ namespace upywrap
         {
           if( f->arguments.NumberOfArguments() != sizeof...( A ) )
           {
-            RaiseTypeException( ( std::string( "Wrong number of arguments in definition of " ) + index() ).data() );
+            RaiseWrongNumberOfArguments( index() );
           }
           Arguments::parsed_obj_t parsedArgs{};
           f->arguments.Parse( n_args, n_kw, args, parsedArgs );
           UPYWRAP_TRY
-          return AsPyObj( native_obj_t( Apply( f, parsedArgs.data(), make_index_sequence< sizeof...( A ) >() ) ) );
+            return AsPyObj( native_obj_t( Apply( f, parsedArgs.data(), make_index_sequence< sizeof...( A ) >() ) ) );
           UPYWRAP_CATCH
         }
         else if( n_args != sizeof...( A ) || n_kw )
         {
-          RaiseTypeException( ( std::string( "Wrong number of arguments in definition of " ) + index() ).data() );
+          RaiseWrongNumberOfArguments( index() );
         }
         UPYWRAP_TRY
         return AsPyObj( native_obj_t( Apply( f, args, make_index_sequence< sizeof...( A ) >() ) ) );
@@ -876,7 +876,7 @@ namespace upywrap
       {
         if( n_args != sizeof...( A ) + 1 )
         {
-          RaiseTypeException( "Wrong number of arguments" );
+          RaiseWrongNumberOfArguments( index() );
         }
         auto self = (this_type*) args[ 0 ];
         auto firstArg = &args[ 1 ];
@@ -889,7 +889,7 @@ namespace upywrap
         //Self is required.
         if( n_args < 1 )
         {
-          RaiseTypeException( "Wrong number of arguments" );
+          RaiseWrongNumberOfArguments( index() );
         }
         auto f = (call_type*) this_type::functionPointers[ (void*) index ];
         Arguments::parsed_obj_t parsedArgs{};

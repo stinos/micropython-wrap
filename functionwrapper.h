@@ -80,7 +80,7 @@ namespace upywrap
         {
           if( caller.arguments.NumberOfArguments() != sizeof...( A ) )
           {
-            RaiseTypeException( ( std::string( "Wrong number of arguments in definition of " ) + index() ).data()  );
+            RaiseWrongNumberOfArguments( index() );
           }
           return MakeFunction( caller.arguments.MimimumNumberOfArguments(), CallKw );
         }
@@ -97,7 +97,7 @@ namespace upywrap
       {
         if( nargs != sizeof...( A ) )
         {
-          RaiseTypeException( "Wrong number of arguments" );
+          RaiseWrongNumberOfArguments( index() );
         }
         auto f = (call_type*) FunctionWrapper::functionPointers[ (void*) index ];
         return CallVar( f, args, make_index_sequence< sizeof...( A ) >() );

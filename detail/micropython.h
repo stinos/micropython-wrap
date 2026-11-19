@@ -170,7 +170,12 @@ namespace upywrap
 
   inline void RaiseTypeException( mp_const_obj_t source, const char* target )
   {
-    mp_raise_msg_varg( &mp_type_TypeError, MP_ERROR_TEXT( "can't convert %s to %s" ), mp_obj_get_type_str( source ), target );
+    mp_raise_msg_varg( &mp_type_TypeError, MP_ERROR_TEXT( "can't convert '%s' to '%s'" ), mp_obj_get_type_str( source ), target );
+  }
+
+  inline void RaiseWrongNumberOfArguments( const char* functionName )
+  {
+    mp_raise_msg_varg( &mp_type_TypeError, MP_ERROR_TEXT( "wrong number of arguments in upywrap definition of '%s'" ), functionName );
   }
 
   inline void RaiseAttributeException( qstr name, qstr attr )
